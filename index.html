@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>WhatsApp a Tabla con Cédula/FN</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; max-width: 900px; margin: auto; }
+    textarea { width: 100%; height: 150px; font-size: 16px; margin-bottom: 10px; }
+    button { padding: 10px 20px; font-size: 16px; margin-right: 10px; margin-bottom: 20px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+    th, td { border: 1px solid #444; padding: 8px; text-align: left; }
+    #tabla { transition: all 0.3s ease-in-out; }
+
+    @media print {
+      body * { visibility: hidden; }
+      #tabla, #tabla * { visibility: visible; }
+      #tabla { position: absolute; top: 0; left: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<h2>📩 Pega tu mensaje de WhatsApp (una línea por campo)</h2>
+<textarea id="mensaje" placeholder="* FN: 12/03/1990&#10;* Cédula: 12345678&#10;* Promotora: María"></textarea>
+<button onclick="agregarRegistro()">Agregar a la tabla</button>
+<button onclick="window.print()">🖨️ Imprimir solo la tabla</button>
+
+<div id="tabla"></div>
+
+<script>
+let encabezados = [];
+let registros = [];
+
+// Diccionario de equivalencias → todas redirigen a 'cedula_fn'
+const equivalencias = {
+  // Nombre y apellido
+  'nombre': 'nombre',
+  'nombres': 'nombre',
+  'apellido': 'apellido',
+  'apellidos': 'apellido',
+
+  // Promotor/a/es/as
+  'promotor': 'promotor',
+  'promotora': 'promotor',
+  'promotores': 'promotor',
+  'promotoras': 'promotor',
+  'promotoras(es)': 'promotor',
+  'promotoras(os)': 'promotor',
+  'promotoras(as)': 'promotor',
+  'promotor(es)': 'promotor',
+  'promotor(as)': 'promotor',
+
+  // Cédula y Fecha de nacimiento → cedula_fn
+  'cedula': 'cedula_fn',
+  'cédula': 'cedula_fn',
+  'ci': 'cedula_fn',
+  'c.i': 'cedula_fn',
+  'c.i.': 'cedula_fn',
+  'fn': 'cedula_fn',
+  'f.n': 'cedula_fn',
+  'f.n.': 'cedula_fn',
+  'fnac': 'cedula_fn',
+  'f.nac': 'cedula_fn',
+  'f.nac.': 'cedula_fn',
+  'fechadenacimiento': 'cedula_fn',
+  'fechanacimiento': 'cedula_fn',
+  'fecha nacimiento': 'cedula_fn',
+  'fecha de nacimiento': 'cedula_fn'
+};
+
+// Normaliza clave eliminando tildes, símbolos y aplicando equivalencias
+function normalizarClave(clave) {
+  const base = clave.toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\(\)\[\]\{\}\.\-]/g, '')
+    .replace(/[^a-z0-9]/g, '')
+    .trim();
+
+  return equivalencias[base] || base;
+}
+
+function agregarRegistro() {
+  const lineas = document.getElementById('mensaje').value
+    .split('\n')
+    .map(l => l.replace(/\*/g, '').trim())
+    .filter(l => l);
+
+  const registro = {};
+  lineas.forEach(linea => {
+    const [claveOriginal, valor] = linea.split(':').map(s => s.trim());
+    if (claveOriginal && valor) {
+      const clave = normalizarClave(claveOriginal);
+      registro[clave] = valor;
+      if (!encabezados.includes(clave)) encabezados.push(clave);
+    }
+  });
+
+  if (Object.keys(registro).length > 0) {
+    const registroCompleto = {};
+    encabezados.forEach(clave => {
+      registroCompleto[clave] = registro[clave] ?? '';
+    });
+    registros.push(registroCompleto);
+    document.getElementById('mensaje').value = '';
+    renderizarTabla();
+  }
+}
+
+function renderizarTabla() {
+  let html = '<table><tr><th>#</th>' + encabezados.map(c => {
+    return `<th>${c === 'cedula_fn' ? 'Cédula/FN' : c.charAt(0).toUpperCase() + c.slice(1)}</th>`;
+  }).join('') + '</tr>';
+
+  registros.forEach((reg, index) => {
+    html += '<tr><td>' + (index + 1) + '</td>' +
+      encabezados.map(c => `<td>${reg[c] ?? ''}</td>`).join('') + '</tr>';
+  });
+
+  html += '</table>';
+  document.getElementById('tabla').innerHTML = html;
+}
+</script>
+
+</body>
+</html>
